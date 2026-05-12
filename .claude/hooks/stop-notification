@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Stop hook. Fires a desktop notification when Claude finishes a turn.
+# Detects macOS / WSL / native Linux via `uname -sr` and dispatches to the
+# right notifier. Silent (and non-fatal) if the notifier is missing.
+#
+# Requirements per OS:
+#   macOS         - `osascript` (preinstalled).
+#   WSL           - `wsl-notify-send.exe` on PATH.
+#                   https://github.com/stuartleeks/wsl-notify-send
+#   Native Linux  - `notify-send` from libnotify.
+#                   Debian/Ubuntu: apt install libnotify-bin
+#                   Fedora/RHEL:   dnf install libnotify
+#                   Arch:          pacman -S libnotify
+#                   Requires a running notification daemon (most desktop
+#                   environments ship one; headless servers do not).
+
+set -u
+
+title='Claude Code'
+message='Task finished'
+
+case "$(uname -sr)" in
+  Darwin*)
+    osascript -e "display notification \"${message}\" with title \"${title}\"" >/dev/null 2>&1
+    ;;
+  *[Mm]icrosoft*|*WSL*)
+    wsl-notify-send.exe --category "$title" "$message" >/dev/null 2>&1
+    ;;
+  Linux*)
+    notify-send "$title" "$message" >/dev/null 2>&1
+    ;;
+esac
+
+exit 0
