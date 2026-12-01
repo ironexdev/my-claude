@@ -23,11 +23,15 @@ A `PreToolUse` hook that fires on **every** tool call and **denies** (exit 2) an
 What it blocks:
 
 - `Read` / `Edit` / `Write` / `NotebookEdit` targeting sensitive paths: `.env`, `.env.local`, `.env.production`, `env.secret`, `.envrc`, files under `secrets/`, ansible-vault files, etc.
+- `Grep` / `Glob` whose `path` points at those files or the `secrets/` dir, or whose `glob` (`pattern` for Glob) is aimed at them: `.env*`, `**/.env.*`, `*env*`, `.*`, `vault.y*`, `*.{ts,env}`, ...
 - `Bash` commands referencing those same paths.
+- Path matching is case-insensitive (`.ENV` opens `.env` on Windows/macOS) and accepts Windows `\` separators.
 - `Bash` `echo`/`printenv`/`env`/`set`/`export -p` on variables whose names look like secrets (`*_TOKEN`, `*_PASSWORD`, `*_KEY`, `AWS_ACCESS_KEY_ID`, `PGPASSWORD`, ...)
 - `Bash` `ansible-vault view|decrypt|edit|rekey|decrypt_string`
 
-**Configure it** by editing the arrays at the top of the script: `secret_suffixes`, `secret_exact_vars`, and `secret_path_re`. Anything that does not touch those targets passes through untouched.
+**Configure it** by editing the arrays at the top of the script: `secret_suffixes`, `secret_exact_vars`, `secret_path_re`, and `secret_samples` (add a sample for each new path so wildcard globs aimed at it are caught too). Anything that does not touch those targets passes through untouched.
+
+**Known gap:** a search that isn't aimed at secret files (`Grep` with no `path`/`glob`, or a generic glob like `*` or `*.json`) still covers the whole tree, and may include `.env` if it isn't skipped as hidden or git-ignored. The hook only sees the tool's arguments, not which files the search opens, so it can't block these without blocking normal searches. Close the gap with `permissions.deny` rules such as `Read(**/.env)` in `settings.json`, which Claude Code also enforces for Grep and Glob. The hook is a guardrail, not a sandbox.
 
 ### Stop notification - know when Claude is done
 
